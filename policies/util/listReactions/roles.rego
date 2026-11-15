@@ -63,6 +63,72 @@ is_user_visitor(operation, source_object) if {
 }
 
 # ------------------------------------------------------------------------------
+# TASK ADMIN CHECK  (exec/calc — two-level family.taskName matching)
+# ------------------------------------------------------------------------------
+is_user_task_admin(family, task_name, source_object) if {
+	role := token.payload.roles[_]
+	kind := safe_kind(source_object)
+	kind_pattern := kind_regex_part(kind)
+	task_pattern := sprintf(`(%s|%s\.%s)`, [family, family, task_name])
+	pattern := sprintf(
+		`^%s(\.((%s%s)?\.)?%s)?\.admin$`,
+		[input.appShortcode, resource_scope, kind_pattern, task_pattern],
+	)
+	regex.match(pattern, role)
+}
+
+# ------------------------------------------------------------------------------
+# TASK EDITOR CHECK
+# ------------------------------------------------------------------------------
+is_user_task_editor(family, task_name, source_object) if {
+	not is_user_task_admin(family, task_name, source_object)
+	role := token.payload.roles[_]
+	kind := safe_kind(source_object)
+	kind_pattern := kind_regex_part(kind)
+	task_pattern := sprintf(`(%s|%s\.%s)`, [family, family, task_name])
+	pattern := sprintf(
+		`^%s(\.((%s%s)?\.)?%s)?\.editor$`,
+		[input.appShortcode, resource_scope, kind_pattern, task_pattern],
+	)
+	regex.match(pattern, role)
+}
+
+# ------------------------------------------------------------------------------
+# TASK MEMBER CHECK
+# ------------------------------------------------------------------------------
+is_user_task_member(family, task_name, source_object) if {
+	not is_user_task_admin(family, task_name, source_object)
+	not is_user_task_editor(family, task_name, source_object)
+	role := token.payload.roles[_]
+	kind := safe_kind(source_object)
+	kind_pattern := kind_regex_part(kind)
+	task_pattern := sprintf(`(%s|%s\.%s)`, [family, family, task_name])
+	pattern := sprintf(
+		`^%s(\.((%s%s)?\.)?%s)?\.member$`,
+		[input.appShortcode, resource_scope, kind_pattern, task_pattern],
+	)
+	regex.match(pattern, role)
+}
+
+# ------------------------------------------------------------------------------
+# TASK VISITOR CHECK
+# ------------------------------------------------------------------------------
+is_user_task_visitor(family, task_name, source_object) if {
+	not is_user_task_admin(family, task_name, source_object)
+	not is_user_task_editor(family, task_name, source_object)
+	not is_user_task_member(family, task_name, source_object)
+	role := token.payload.roles[_]
+	kind := safe_kind(source_object)
+	kind_pattern := kind_regex_part(kind)
+	task_pattern := sprintf(`(%s|%s\.%s)`, [family, family, task_name])
+	pattern := sprintf(
+		`^%s(\.((%s%s)?\.)?%s)?\.visitor$`,
+		[input.appShortcode, resource_scope, kind_pattern, task_pattern],
+	)
+	regex.match(pattern, role)
+}
+
+# ------------------------------------------------------------------------------
 # HELPER
 # ------------------------------------------------------------------------------
 default kind_regex_part(_) := ""
