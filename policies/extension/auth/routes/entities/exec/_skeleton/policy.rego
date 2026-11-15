@@ -24,16 +24,29 @@
 #      opa run --server ./policies ./extension
 #
 # No EPG route configuration change is ever needed. The exec/calc routes in
-# application-routes.yml are shipped with a policyNameTemplate that resolves
+# application-routes.yml are shipped with a policyName that resolves
 # to /policies/auth/routes/entities/exec/{taskName}/policy at request time.
 # As long as this folder name matches the task name registered in EPG's
-# allow-list (app.tasks.entities.exec), the policy is automatically queried.
+# allow-list (app.oas.controllers.entities.tasks.exec[*].name in app-oas.yml),
+# the policy is automatically queried.
 #
-# SAFETY GUARANTEE
-# ----------------
-# This file contains no `allow` rules in uncommented form.
-# Until you add them, this package returns `undefined` for `allow`,
-# which the Gateway maps to 403 Forbidden — safe by default.
+# DEFAULT FALLBACK NOTICE
+# -----------------------
+# This file has all `allow` rules commented out intentionally.
+# In this state the package returns `undefined`, and EPG automatically
+# falls back to the framework default exec policy:
+#
+#   policies/auth/routes/entities/exec/default/policy.rego
+#
+# That policy mirrors updateEntityById: admin/editor are always allowed
+# (email_verified required); members must own the record and it must not
+# be expired (is_passive). No field filtering is applied to the response.
+#
+# If you need to DENY a task until an explicit policy is written, do NOT
+# create a skeleton copy at all — the absence of any extension file still
+# triggers the same framework default fallback. To hard-deny regardless of
+# the default, uncomment `default allow := false` below and add no further
+# allow rules.
 
 package policies.auth.routes.entities.exec._skeleton.policy
 
