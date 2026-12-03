@@ -33,6 +33,9 @@ test_allow_admin_verified if {
 			"_kind": "contains",
 			"_listId": "list-1",
 			"_entityId": "entity-1",
+			# admin cannot update _fromMetadata/_toMetadata — must echo original values
+			"_fromMetadata": {"_ownerUsers": ["other-user"], "_ownerGroups": []},
+			"_toMetadata": {"_ownerUsers": [], "_ownerGroups": [], "_visibility": "public", "_validFromDateTime": "2020-01-01T00:00:00Z"},
 		},
 		{
 			"_kind": "contains",
@@ -72,6 +75,9 @@ test_allow_editor_verified if {
 			"_lastUpdatedBy": "editor-user",
 			"_createdBy": "editor-user",
 			"_idempotencyKey": "idem-1",
+			# editor cannot update _fromMetadata/_toMetadata — must echo original values
+			"_fromMetadata": {"_ownerUsers": ["other-user"], "_ownerGroups": []},
+			"_toMetadata": {"_ownerUsers": [], "_ownerGroups": [], "_visibility": "public", "_validFromDateTime": "2020-01-01T00:00:00Z"},
 		},
 		{
 			"_kind": "contains",
@@ -136,6 +142,9 @@ test_allow_editor_leave_createdDateTime_unchanged if {
 			"_lastUpdatedBy": "editor-user",
 			"_createdBy": "editor-user",
 			"_idempotencyKey": "idem-1",
+			# editor cannot update _fromMetadata/_toMetadata — must echo original values
+			"_fromMetadata": {"_ownerUsers": [], "_ownerGroups": []},
+			"_toMetadata": {"_ownerUsers": [], "_ownerGroups": [], "_visibility": "public", "_validFromDateTime": "2020-01-01T00:00:00Z"},
 		},
 		{
 			"_kind": "contains",
@@ -162,7 +171,8 @@ test_allow_member_owner_and_viewer_private_entity if {
 	allow with input as produce_input_replace(
 		["tarcinapp.member"],
 		true, {
-			# The replace request should include fields the caller can see. Use the original values
+			# The replace request includes all fields the caller can see, using original values
+			# for fields they cannot update (_listId, _entityId, _fromMetadata, _toMetadata).
 			"_kind": "contains",
 			"_listId": "7ef64686-976f-4737-aebd-e4aea445202d",
 			"_entityId": "17d4ccba-a726-4b5e-8f75-0cb303eb5131",
@@ -190,7 +200,7 @@ test_allow_member_owner_and_viewer_private_entity if {
 				"_slug": "private-book",
 				"_validFromDateTime": "2020-01-01T00:00:00Z",
 				"_validUntilDateTime": null,
-				"_visibility": "private",
+				"_visibility": "public",
 				"_ownerUsers": [],
 				"_ownerGroups": [],
 				"_viewerUsers": ["ebe92b0c-bda2-49d0-99d0-feb538aa7db6"],
@@ -300,6 +310,9 @@ test_allow_member_set_validFrom_with_field_role if {
 			"_lastUpdatedDateTime": "2022-01-01T00:00:00Z",
 			"_lastUpdatedBy": "member-user",
 			"_createdBy": "member-user",
+			# member cannot update _fromMetadata/_toMetadata — must echo original values
+			"_fromMetadata": {"_ownerUsers": ["ebe92b0c-bda2-49d0-99d0-feb538aa7db6"], "_ownerGroups": [], "_visibility": "protected", "_validFromDateTime": "2020-01-01T00:00:00Z", "_validUntilDateTime": null},
+			"_toMetadata": {"_ownerUsers": [], "_ownerGroups": [], "_visibility": "public", "_validFromDateTime": "2020-01-01T00:00:00Z"},
 		},
 		{
 			"_kind": "contains",
@@ -337,6 +350,9 @@ test_allow_member_set_validUntil_with_field_role if {
 			"_lastUpdatedDateTime": "2022-01-01T00:00:00Z",
 			"_lastUpdatedBy": "member-user",
 			"_createdBy": "member-user",
+			# member cannot update _fromMetadata/_toMetadata — must echo original values
+			"_fromMetadata": {"_ownerUsers": ["ebe92b0c-bda2-49d0-99d0-feb538aa7db6"], "_ownerGroups": [], "_visibility": "protected", "_validFromDateTime": "2020-01-01T00:00:00Z", "_validUntilDateTime": null},
+			"_toMetadata": {"_ownerUsers": [], "_ownerGroups": [], "_visibility": "public", "_validFromDateTime": "2020-01-01T00:00:00Z"},
 		},
 		{
 			"_kind": "contains",

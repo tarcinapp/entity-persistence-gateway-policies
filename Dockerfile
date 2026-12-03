@@ -6,4 +6,4 @@ COPY ./policies /policies
 RUN ["/opa", "test", "/policies", "-v"]
 
 ENTRYPOINT ["/opa"]
-CMD ["run", "--server", "--ignore=*_test.rego", "/policies"]
+CMD ["run", "--server", "--ignore=*_test.rego", "/policies", "/extension/auth", "/extension/data"]

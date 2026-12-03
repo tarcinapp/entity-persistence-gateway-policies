@@ -132,9 +132,10 @@ default safe_kind(_) := null
 
 safe_kind(obj) := object.get(obj, "_kind", null) if is_object(obj)
 
-# Helper: Map keys to dot-notation paths
+# Helper: Map keys to dot-notation paths.
+# If a key has no explicit entry in mapping.keys, the key itself is used as the path.
 resolve_keys_to_paths(keys) := paths if {
-	paths := [mapping.keys[k] | k := keys[_]; mapping.keys[k]]
+	paths := [object.get(mapping.keys, k, k) | k := keys[_]]
 }
 
 # -----------------------------------------------------------------------------

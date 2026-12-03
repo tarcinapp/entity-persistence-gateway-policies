@@ -1,26 +1,36 @@
-# Extension Policies — OPA Policy Extension Pattern
+# Extension — OPA Extension Pattern
 
-This directory is the designated root for all product-defined and product-overridden policies. The framework directory (`policies/auth/`, `policies/fields/`, `policies/util/`) is never modified by product teams.
+This directory is the designated root for all application-defined policies and data overrides. The framework directory (`policies/auth/`, `policies/fields/`, `policies/util/`) is never modified by application teams.
+
+There are two independent extension mechanisms, each serving a different purpose:
+
+| Mechanism | Directory | File type | What it overrides |
+|:---|:---|:---|:---|
+| Task policies | `auth/` | `.rego` | exec / calc route authorization |
+| Data overrides | `data/` | `.json` | forbidden fields definitions |
+
+Both directories are passed to OPA at startup:
+
+```
+opa run --server --ignore=*_test.rego /policies /extension/auth /extension/data
+```
+
+If either directory is empty (or absent), OPA starts cleanly and falls back to framework defaults.
 
 ---
 
-## What is the OPA Policy Extension Pattern?
+## Mechanism 1 — Task policies (`auth/`)
 
-The **OPA Policy Extension Pattern** is the mechanism by which product teams add or override **any** route authorization policy without modifying any file inside the framework directory.
+### How it works
 
-It exploits two OPA behaviours:
+OPA merges all rules from every file that shares the same `package` declaration, regardless of which directory each file came from. An `auth/` file in this extension directory and a framework file in `policies/auth/` can both contribute rules to the same package.
 
-1. **Default deny by undefined.** If no `.rego` file declares a package that the Gateway queries, OPA returns `undefined`. The Gateway maps `undefined` to `403 Forbidden`. Any unimplemented policy is automatically safe — no action needed.
+If no `.rego` file exists for a task, OPA returns `undefined` → EPG returns `403 Forbidden`. This is the safe default.
 
-2. **Package merging across load paths.** OPA merges all rules from every file that shares the same `package` declaration, regardless of which directory each file came from. A product file in `extension/` and a framework file in `policies/auth/` can both contribute rules to the same package.
-
----
-
-## Directory structure
+### Directory structure
 
 ```
 extension/
-├── README.md                          ← this file
 └── auth/
     └── routes/
         └── {resourceType}/
@@ -36,28 +46,7 @@ extension/
                     └── README.md
 ```
 
-**Example** — a product that implements `exec/merge` on entities and `calc/average-amount` on entities:
-
-```
-extension/
-└── auth/
-    └── routes/
-        └── entities/
-            ├── exec/
-            │   └── merge/
-            │       ├── policy.rego
-            │       ├── policy_test.rego
-            │       └── README.md
-            └── calc/
-                └── average-amount/
-                    ├── policy.rego
-                    ├── policy_test.rego
-                    └── README.md
-```
-
----
-
-## How to create a new task policy
+### How to create a new task policy
 
 **Step 1 — Copy the skeleton** for the appropriate family:
 
@@ -81,7 +70,7 @@ package policies.auth.routes.entities.exec.merge.policy
 package policies.auth.routes.entities.calc.average-amount.policy
 ```
 
-**Step 3 — Implement `allow` rules.** All framework utilities are available as imports — they are resolved from the same OPA data namespace:
+**Step 3 — Implement `allow` rules.** All framework utilities are available as imports:
 
 ```rego
 import data.policies.util.entities.roles as role_utils
@@ -89,36 +78,136 @@ import data.policies.util.common.originalRecord as original_record
 import data.policies.util.common.verification as verification
 ```
 
-**Step 4 — Start OPA** with both the framework directory and this extension directory in the load path:
+**Step 4 — Write tests** in `policy_test.rego`. Use `data.policies.util.common.test.produce_token()` to generate test JWTs. See any `policy_test.rego` in `policies/auth/routes/entities/` for examples.
 
-```bash
-# Development
-opa run --watch --server ./policies ./extension
+> No EPG route configuration change is ever needed. The exec/calc routes resolve the policy name from the task name at request time — as long as the folder name matches the task name registered in EPG's allow-list, the policy is automatically queried.
 
-# Docker / production
-CMD ["run", "--server", "--addr", "0.0.0.0:8181", "/policies", "/extension"]
-```
-
-> No EPG route configuration change is ever needed. The exec/calc routes in `application-routes.yml` are shipped with a `policyNameTemplate` that resolves to `/policies/auth/routes/{resourceType}/{family}/{taskName}/policy` at request time. As long as the folder name you created in step 1 matches the task name registered in the gateway's allow-list, the policy is automatically queried — OPA's merged namespace makes framework and extension files indistinguishable.
-
-**Step 5 — Write tests** in `policy_test.rego`. Use `data.policies.util.common.test.produce_token()` to generate test JWTs. See any `policy_test.rego` in `policies/auth/routes/entities/` for examples.
-
----
-
-## Safety properties
+### Safety properties
 
 | Scenario | Outcome |
 |:---|:---|
-| Task registered in EPG, no policy file in `extension/` | OPA returns `undefined` → Gateway returns `403` |
-| Policy file exists with only `default allow := false` | All requests denied — safe to deploy as a placeholder |
+| Task registered in EPG, no policy file in `auth/` | OPA returns `undefined` → EPG returns `403` |
+| Policy file exists with only `default allow := false` | All requests denied — safe placeholder |
 | Product file and framework file share the same package | Rules merged; either file's `allow` rules can grant access |
-| `extension/` is not mounted at OPA startup | All task requests denied (framework policies alone contain no task `allow` rules) |
+| `auth/` is empty or not mounted | All task requests denied (safe default) |
 
----
-
-## Skeleton files
-
-Each resource type's `exec/` and `calc/` folders contain a `_skeleton/` sub-folder with a copy-and-fill template. The `_skeleton` name is never registered as a task in any gateway route configuration — it is documentation only.
+### Skeleton files
 
 - [`auth/routes/entities/exec/_skeleton/policy.rego`](./auth/routes/entities/exec/_skeleton/policy.rego)
 - [`auth/routes/entities/calc/_skeleton/policy.rego`](./auth/routes/entities/calc/_skeleton/policy.rego)
+
+---
+
+## Mechanism 2 — Data overrides (`data/`)
+
+### How it works
+
+OPA loads any `.json` file found in a load-path directory as a **data document**, placing it into the `data` namespace according to its file path. A JSON file at:
+
+```
+/extension/data/policies/fields/data.json
+```
+
+is loaded at the address `data.policies.fields.data` — the **exact same address** that [`policies/fields/policy.rego`](../fields/policy.rego) imports:
+
+```rego
+import data.policies.fields.data as fields_data
+```
+
+A loaded data document takes precedence over the complete rule defined in [`policies/fields/data.rego`](../fields/data.rego). The policy file does not change — only the data it reads changes.
+
+### What can be overridden
+
+The file [`policies/fields/data.rego`](../fields/data.rego) defines two top-level keys that drive all forbidden-field logic:
+
+| Key | Purpose |
+|:---|:---|
+| `global_defaults` | Forbidden fields that apply to **all** record types, per role and operation |
+| `definitions` | Per-record-type deltas — fields that differ from the global defaults, with an optional per-kind sub-layer |
+
+A `data.json` override must supply **both** keys as a complete replacement. Partial key merging is not supported — the JSON document replaces the entire `data.policies.fields.data` address.
+
+### File path
+
+```
+extension/data/policies/fields/data.json
+```
+
+### Minimal example — adding a custom forbidden field for members
+
+```json
+{
+  "global_defaults": [
+    {
+      "role": "admin",
+      "operations": { "find": [], "create": [], "update": [] }
+    },
+    {
+      "role": "editor",
+      "operations": {
+        "find": ["_recordType"],
+        "create": ["_recordType", "_createdDateTime", "_lastUpdatedDateTime", "_lastUpdatedBy", "_createdBy", "_idempotencyKey"],
+        "update": ["_recordType", "_kind", "_createdDateTime", "_lastUpdatedDateTime", "_lastUpdatedBy", "_createdBy", "_idempotencyKey"]
+      }
+    },
+    {
+      "role": "member",
+      "operations": {
+        "find": ["_recordType", "_version", "_idempotencyKey", "_application"],
+        "create": ["_recordType", "_ownerUsers", "_createdDateTime", "_lastUpdatedDateTime", "_lastUpdatedBy", "_createdBy", "_validFromDateTime", "_validUntilDateTime", "_application", "_version", "_idempotencyKey"],
+        "update": ["_recordType", "_kind", "_createdDateTime", "_lastUpdatedDateTime", "_lastUpdatedBy", "_createdBy", "_validFromDateTime", "_validUntilDateTime", "_application", "_version", "_idempotencyKey"]
+      }
+    },
+    {
+      "role": "visitor",
+      "operations": {
+        "find": ["_recordType", "_validFromDateTime", "_validUntilDateTime", "_visibility", "_version", "_lastUpdatedBy", "_lastUpdatedDateTime", "_idempotencyKey", "_viewerUsers", "_viewerGroups", "_application"]
+      }
+    }
+  ],
+  "definitions": {
+    "entities": {
+      "default": [
+        {
+          "role": "member",
+          "operations": {
+            "create": ["_slug", "_myAppField"],
+            "update": ["_slug", "_myAppField"]
+          }
+        }
+      ],
+      "kinds": {}
+    },
+    "lists": {
+      "default": [{ "role": "member", "operations": { "create": ["_slug"], "update": ["_slug"] } }],
+      "kinds": {}
+    },
+    "relations": {
+      "default": [
+        { "role": "admin",  "operations": { "update": ["_fromMetadata", "_toMetadata"] } },
+        { "role": "editor", "operations": { "update": ["_fromMetadata", "_toMetadata"] } },
+        { "role": "member", "operations": { "update": ["_entityId", "_listId", "_fromMetadata", "_toMetadata"], "create": [] } }
+      ],
+      "kinds": {}
+    },
+    "entityReactions": {
+      "default": [{ "role": "member", "operations": { "update": ["_entityId"] } }],
+      "kinds": {}
+    },
+    "listReactions": {
+      "default": [{ "role": "member", "operations": { "update": ["_listId"] } }],
+      "kinds": {}
+    }
+  }
+}
+```
+
+### Safety properties
+
+| Scenario | Outcome |
+|:---|:---|
+| `data/` is empty or not mounted | Framework defaults from `data.rego` apply unchanged |
+| `data.json` is present | Entirely replaces `global_defaults` and `definitions` |
+| `data.json` is malformed JSON | OPA fails to start — validate before deploying |
+
+> **Note:** If a field key in `data.json` has no entry in [`policies/fields/mapping.rego`](../fields/mapping.rego), the key itself is used as the JSON path. Explicit mapping entries are only needed when you want the key name in the data to differ from the actual field path (e.g. a short alias or a nested path like `"pricing.amount"`).
