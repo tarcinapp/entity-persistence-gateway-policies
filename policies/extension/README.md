@@ -102,19 +102,27 @@ import data.policies.util.common.verification as verification
 
 ### How it works
 
-OPA loads any `.json` file found in a load-path directory as a **data document**, placing it into the `data` namespace according to its file path. A JSON file at:
+OPA loads any `data.json` file found under a directory as a **data document**, placing it into the `data` namespace according to its **directory path** (not its filename). A file at:
 
 ```
-/extension/data/policies/fields/data.json
+/extension/data/policies/fields/override/data.json
 ```
 
-is loaded at the address `data.policies.fields.data` — the **exact same address** that [`policies/fields/policy.rego`](../fields/policy.rego) imports:
+is loaded at the address `data.policies.fields.override`. The framework file [`policies/fields/data.rego`](../fields/data.rego) reads from this address with a conditional fallback to its built-in defaults:
 
 ```rego
-import data.policies.fields.data as fields_data
+# Returns override value when present, otherwise the built-in default.
+global_defaults := data.policies.fields.override.global_defaults if {
+    data.policies.fields.override.global_defaults
+}
+global_defaults := _default_global_defaults if {
+    not data.policies.fields.override.global_defaults
+}
 ```
 
-A loaded data document takes precedence over the complete rule defined in [`policies/fields/data.rego`](../fields/data.rego). The policy file does not change — only the data it reads changes.
+> **Important (OPA v1):** In OPA v1, JSON base data documents cannot shadow Rego virtual documents (rules) at the same package address. The override file is therefore placed at a **different path** (`data.policies.fields.override`) and the framework rule explicitly reads from it. This is the correct OPA v1 override pattern.
+>
+> **Note on file naming:** OPA determines the data address from the **directory path**, not the filename. The override file must be named `data.json` and placed inside a directory named `override/`. A file named `override.json` would merge its top-level keys at `data.policies.fields` (conflicting with existing rules) rather than at `data.policies.fields.override`.
 
 ### What can be overridden
 
@@ -130,7 +138,7 @@ A `data.json` override must supply **both** keys as a complete replacement. Part
 ### File path
 
 ```
-extension/data/policies/fields/data.json
+extension/data/policies/fields/override/data.json
 ```
 
 ### Minimal example — adding a custom forbidden field for members
