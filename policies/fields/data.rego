@@ -28,24 +28,24 @@ _default_global_defaults := [
 		"role": "admin",
 		"operations": {
 			"find": [],
-			"create": ["_children", "_childrenCount", "_parentsCount"],
-			"update": ["_children", "_childrenCount", "_parentsCount"],
+			"create": ["_recordType", "_children", "_childrenCount", "_parentsCount", "_ownerUsersCount", "_ownerGroupsCount", "_viewerUsersCount", "_viewerGroupsCount"],
+			"update": ["_recordType", "_children", "_childrenCount", "_parentsCount", "_ownerUsersCount", "_ownerGroupsCount", "_viewerUsersCount", "_viewerGroupsCount"],
 		},
 	},
 	{
 		"role": "editor",
 		"operations": {
 			"find": ["_recordType"],
-			"create": ["_recordType", "_createdDateTime", "_lastUpdatedDateTime", "_lastUpdatedBy", "_createdBy", "_idempotencyKey", "_children", "_childrenCount", "_parentsCount"],
-			"update": ["_recordType", "_kind", "_createdDateTime", "_lastUpdatedDateTime", "_lastUpdatedBy", "_createdBy", "_idempotencyKey", "_children", "_childrenCount", "_parentsCount"],
+			"create": ["_recordType", "_createdDateTime", "_lastUpdatedDateTime", "_lastUpdatedBy", "_createdBy", "_idempotencyKey", "_children", "_childrenCount", "_parentsCount", "_ownerUsersCount", "_ownerGroupsCount", "_viewerUsersCount", "_viewerGroupsCount"],
+			"update": ["_recordType", "_kind", "_createdDateTime", "_lastUpdatedDateTime", "_lastUpdatedBy", "_createdBy", "_idempotencyKey", "_children", "_childrenCount", "_parentsCount", "_ownerUsersCount", "_ownerGroupsCount", "_viewerUsersCount", "_viewerGroupsCount"],
 		},
 	},
 	{
 		"role": "member",
 		"operations": {
 			"find": ["_recordType", "_version", "_idempotencyKey", "_application"],
-			"create": ["_recordType", "_ownerUsers", "_createdDateTime", "_lastUpdatedDateTime", "_lastUpdatedBy", "_createdBy", "_validFromDateTime", "_validUntilDateTime", "_application", "_version", "_idempotencyKey", "_children", "_childrenCount", "_parentsCount"],
-			"update": ["_recordType", "_kind", "_createdDateTime", "_lastUpdatedDateTime", "_lastUpdatedBy", "_createdBy", "_validFromDateTime", "_validUntilDateTime", "_application", "_version", "_idempotencyKey", "_children", "_childrenCount", "_parentsCount"], # valid until is added as it requires additional role to inactivate the record for members
+			"create": ["_recordType", "_ownerUsers", "_createdDateTime", "_lastUpdatedDateTime", "_lastUpdatedBy", "_createdBy", "_validFromDateTime", "_validUntilDateTime", "_application", "_version", "_idempotencyKey", "_children", "_childrenCount", "_parentsCount", "_ownerUsersCount", "_ownerGroupsCount", "_viewerUsersCount", "_viewerGroupsCount"],
+			"update": ["_recordType", "_kind", "_createdDateTime", "_lastUpdatedDateTime", "_lastUpdatedBy", "_createdBy", "_validFromDateTime", "_validUntilDateTime", "_application", "_version", "_idempotencyKey", "_children", "_childrenCount", "_parentsCount", "_ownerUsersCount", "_ownerGroupsCount", "_viewerUsersCount", "_viewerGroupsCount"], # valid until is added as it requires additional role to inactivate the record for members
 		},
 	},
 	{
